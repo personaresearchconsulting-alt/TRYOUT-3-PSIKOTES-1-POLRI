@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Persona Research - Assessment System</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root { --prc: #1a4a7a; --bg: #f8fafc; --dark: #1e293b; --gold: #d4af37; --ivory: #fdfcf0; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: var(--bg); color: var(--dark); -webkit-user-select: none; user-select: none; }
+        header { background: var(--prc); color: white; padding: 15px 5%; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+        .container { max-width: 900px; margin: 30px auto; padding: 0 20px; }
+        .login-box { max-width: 450px; margin: 80px auto; background: white; padding: 40px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; border-top: 8px solid var(--prc); }
+        .q-card { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .opt { display: flex; align-items: center; padding: 15px; margin: 10px 0; background: #f1f5f9; border: 2px solid #e2e8f0; border-radius: 10px; cursor: pointer; transition: 0.2s; }
+        .opt.selected { background: #f0fdf4; border-color: #22c55e; color: #166534; font-weight: bold; }
+        .btn { background: var(--prc); color: white; border: none; padding: 12px 25px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .nav-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 8px; margin-top: 20px; }
+        .nav-item { height: 35px; display: flex; align-items: center; justify-content: center; background: white; border-radius: 5px; font-size: 12px; cursor: pointer; border: 1px solid #cbd5e1; }
+        .nav-item.filled { background: #22c55e !important; color: white !important; border-color: #16a34a !important; }
+        .nav-item.active { border: 2px solid var(--prc); font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; font-size: 13px; }
+        th, td { padding: 12px; border: 1px solid #e2e8f0; text-align: left; }
+        th { background: var(--prc); color: white; }
+    </style>
+</head>
+<body oncontextmenu="return false">
+
+    <div id="login-screen">
+        <div class="login-box">
+            <h2 style="color: var(--prc);">Persona Research</h2>
+            <p>Sistem Simulasi Assessment</p>
+            <input type="text" id="inName" placeholder="Masukkan Nama Lengkap" style="width:100%; padding:12px; margin:20px 0; border-radius:8px; border:1px solid #ddd; box-sizing:border-box;">
+            <button class="btn" style="width:100%" onclick="startTest()">Mulai Sekarang</button>
+        </div>
+    </div>
+
+    <div id="test-screen" style="display:none;">
+        <header>
+            <div style="font-weight:bold;">PRC SYSTEM</div>
+            <div id="timer" style="font-family:monospace; font-size:20px;">60:00</div>
+        </header>
+        <div class="container">
+            <div class="q-card">
+                <p id="q-num-label" style="color: #64748b; font-weight: bold;">Soal No. 1</p>
+                <div id="q-text" style="font-size: 18px; line-height: 1.6; margin-bottom: 20px;"></div>
+                <div id="options"></div>
+            </div>
+            <div style="display:flex; justify-content: space-between;">
+                <button class="btn" style="background:#64748b" onclick="nav(-1)">Kembali</button>
+                <button id="btn-next" class="btn" onclick="nav(1)">Selanjutnya</button>
+            </div>
+            <div class="nav-grid" id="nav-grid"></div>
+        </div>
+    </div>
+
+    <div id="result-screen" style="display:none;" class="container">
+        <div id="pdf-content">
+            <div class="q-card" style="text-align:center;">
+                <h3>HASIL EVALUASI AKHIR</h3>
+                <h1 id="score-val" style="font-size: 50px; color: var(--prc); margin: 10px 0;">0</h1>
+                <p id="name-label" style="font-weight: bold;"></p>
+                <p>Nilai Akhir: <b id="final-val">0</b></p>
+                <button class="btn" style="background:#22c55e" onclick="downloadPDF()">Download PDF Hasil</button>
+            </div>
+            <table>
+                <thead><tr><th>No</th><th>Soal & Pembahasan</th><th>Skor</th></tr></thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // GANTI URL DI BAWAH INI DENGAN URL GOOGLE SCRIPT ANDA
+        const webAppUrl = "https://script.google.com/macros/s/AKfycbyqaDYQOig31sDQepprdzteruc_j-gY9ZakisHJXs3hLNJsDbc7bkBwdBVqhmud6bSjRg/exec"; 
+
+        const database = [
+           // PROSOSIAL (1-12)
+            {q: "Anda melihat rekan kerja sedang kesulitan membawa tumpukan dokumen yang sangat banyak menuju ruang arsip. Sikap Anda adalah...", o: [{t: "Segera menghampirinya dan menawarkan diri untuk membawakan sebagian dokumen agar bebannya lebih ringan.", s: 5}, {t: "Menyapa dengan ramah dan membukakan pintu agar ia lebih mudah masuk ke ruang arsip.", s: 4}, {t: "Menanyakan apakah ia membutuhkan bantuan tambahan sebelum Anda melanjutkan pekerjaan Anda.", s: 3}, {t: "Memberikan semangat agar ia tetap kuat menyelesaikan tugasnya tersebut.", s: 2}, {t: "Memperhatikan kondisinya untuk memastikan ia sampai ke tujuan dengan aman.", s: 1}]},
+            {q: "Seorang warga yang kurang memahami prosedur administrasi tampak bingung di loket pelayanan. Tindakan Anda...", o: [{t: "Mendekati warga tersebut dan menjelaskan prosedur dengan bahasa yang sederhana hingga ia benar-benar paham.", s: 5}, {t: "Mengarahkan warga tersebut ke meja informasi yang memiliki panduan prosedur lebih lengkap.", s: 4}, {t: "Memberikan brosur panduan sambil memberikan sedikit instruksi lisan agar ia terbantu.", s: 3}, {t: "Meminta petugas loket untuk memberikan perhatian lebih kepada warga yang bingung tersebut.", s: 2}, {t: "Menyapa warga tersebut dengan ramah untuk mengurangi rasa canggung yang ia alami.", s: 1}]},
+            {q: "Tim Anda kekurangan tenaga untuk menyelesaikan proyek sosial di lingkungan sekitar. Apa yang akan Anda lakukan?", o: [{t: "Mengajak teman-teman lain secara sukarela untuk ikut bergabung membantu menyukseskan proyek tersebut.", s: 5}, {t: "Bekerja lebih keras melebihi jam kerja normal agar kekurangan tenaga tidak menghambat proyek.", s: 4}, {t: "Memberikan ide-ide kreatif untuk mengoptimalkan tenaga yang ada agar tetap efektif.", s: 3}, {t: "Mendoakan dan memberikan dukungan moral yang kuat kepada seluruh anggota tim proyek.", s: 2}, {t: "Melaksanakan bagian tugas Anda dengan sebaik-baiknya agar tidak menambah beban tim.", s: 1}]},
+            {q: "Ada penggalangan dana mendadak di kantor untuk membantu bencana alam. Padahal sisa uang Anda sangat terbatas. Anda akan...", o: [{t: "Tetap memberikan sumbangan sesuai kemampuan sebagai bentuk solidaritas kemanusiaan.", s: 5}, {t: "Membantu mengoordinasikan penggalangan dana tersebut agar terkumpul lebih banyak bantuan.", s: 4}, {t: "Mendoakan agar korban bencana segera pulih dan sumbangan yang ada bermanfaat.", s: 3}, {t: "Mengajak kerabat atau teman di luar kantor untuk ikut serta menyumbang melalui jalur resmi.", s: 2}, {t: "Menyebarkan informasi penggalangan dana tersebut di media sosial pribadi agar lebih luas jangkauannya.", s: 1}]},
+            {q: "Seorang teman bercerita tentang masalah pribadinya yang sangat berat hingga menangis. Respon Anda...", o: [{t: "Mendengarkan dengan penuh empati tanpa menghakimi dan menawarkan bantuan yang mungkin bisa dilakukan.", s: 5}, {t: "Memberikan kata-kata motivasi agar ia merasa lebih tenang dan optimis menghadapi masalah.", s: 4}, {t: "Menyediakan waktu khusus untuk menemaninya agar ia tidak merasa sendirian dalam kesedihan.", s: 3}, {t: "Menyarankan beberapa solusi logis yang mungkin bisa diambil untuk mengatasi masalah tersebut.", s: 2}, {t: "Menjaga kerahasiaan ceritanya sebagai bentuk penghormatan atas kepercayaan yang diberikan.", s: 1}]},
+            {q: "Anda melihat fasilitas umum di kantor rusak yang bisa membahayakan orang lain. Apa tindakan Anda?", o: [{t: "Segera melaporkannya ke bagian pemeliharaan dan memasang tanda peringatan sementara.", s: 5}, {t: "Menginformasikan kepada rekan-rekan sekitar agar berhati-hati saat melewati area tersebut.", s: 4}, {t: "Berupaya memperbaiki kerusakan kecil tersebut sendiri jika memang memungkinkan dilakukan.", s: 3}, {t: "Mengingatkan bagian kebersihan untuk memastikan area tersebut tetap terpantau keamanannya.", s: 2}, {t: "Mencatat kerusakan tersebut untuk disampaikan dalam rapat koordinasi mingguan.", s: 1}]},
+            {q: "Rekan kerja Anda sering lembur karena tumpukan tugas yang tidak kunjung selesai. Anda akan...", o: [{t: "Menawarkan bantuan pada bagian tugas yang Anda kuasai agar ia bisa pulang lebih cepat.", s: 5}, {t: "Memberikan masukan mengenai manajemen waktu atau cara kerja yang lebih efisien kepadanya.", s: 4}, {t: "Membawakan makanan atau minuman untuk memberinya semangat saat sedang lembur.", s: 3}, {t: "Menemani di kantor sambil Anda menyelesaikan pekerjaan Anda sendiri agar ia tidak kesepian.", s: 2}, {t: "Mengapresiasi kerja kerasnya dengan pujian yang tulus di depan rekan kerja lainnya.", s: 1}]},
+            {q: "Dalam perjalanan ke kantor, Anda melihat kecelakaan kecil. Tindakan pertama Anda...", o: [{t: "Berhenti sejenak untuk memastikan kondisi korban dan membantu menghubungi pihak medis atau keluarga.", s: 5}, {t: "Membantu menepikan kendaraan korban agar tidak menimbulkan kemacetan yang lebih parah.", s: 4}, {t: "Memastikan lingkungan sekitar memberikan bantuan yang tepat kepada korban kecelakaan.", s: 3}, {t: "Segera menghubungi pihak kepolisian atau layanan darurat melalui telepon genggam Anda.", s: 2}, {t: "Memberikan ruang bagi relawan lain yang lebih ahli dalam menangani pertolongan pertama.", s: 1}]},
+            {q: "Ada pembagian sembako gratis di lingkungan rumah yang terlihat tidak tertib. Sebagai warga, Anda...", o: [{t: "Membantu panitia untuk merapikan antrean agar pembagian berjalan lancar dan adil.", s: 5}, {t: "Memberikan contoh dengan tetap mengantre dengan tertib dan tenang sesuai prosedur.", s: 4}, {t: "Mengingatkan warga lain secara halus untuk menjaga jarak dan bersabar menunggu giliran.", s: 3}, {t: "Membantu membagikan air mineral kepada warga yang sudah lama mengantre di terik matahari.", s: 2}, {t: "Melaporkan situasi ketidaktertiban tersebut kepada petugas keamanan setempat.", s: 1}]},
+            {q: "Seorang lansia terlihat kesulitan saat hendak menyeberang jalan yang sangat ramai. Anda akan...", o: [{t: "Menghampiri lansia tersebut dan mendampinginya menyeberang hingga sampai ke seberang dengan aman.", s: 5}, {t: "Meminta kendaraan untuk memperlambat laju agar lansia tersebut bisa menyeberang.", s: 4}, {t: "Mencari petugas penyeberangan terdekat untuk membantu lansia tersebut menyeberang.", s: 3}, {t: "Menunjukkan arah menuju jembatan penyeberangan atau zebra cross yang lebih aman.", s: 2}, {t: "Menunggu di dekatnya untuk memastikan ia berhasil menyeberang tanpa ada kendala.", s: 1}]},
+            {q: "Saat rapat, pendapat rekan kerja dipotong secara kasar oleh peserta lain. Tindakan Anda...", o: [{t: "Meminta ijin pimpinan rapat agar rekan tersebut diberikan waktu kembali untuk menyelesaikan pendapatnya.", s: 5}, {t: "Mendengarkan kembali poin rekan tersebut dan menguatkannya dalam forum diskusi.", s: 4}, {t: "Mengingatkan forum secara sopan untuk saling menghargai saat ada orang yang sedang bicara.", s: 3}, {t: "Menghampiri rekan tersebut setelah rapat untuk memberikan dukungan moral atas idenya.", s: 2}, {t: "Tetap bersikap tenang agar suasana rapat tidak semakin memanas akibat insiden tersebut.", s: 1}]},
+            {q: "Anda memiliki ilmu baru tentang digital marketing. Apa yang Anda lakukan terhadap rekan kerja?", o: [{t: "Mengadakan sesi berbagi ilmu (sharing session) secara sukarela bagi rekan yang tertarik belajar.", s: 5}, {t: "Menerapkan ilmu tersebut dalam tugas tim agar kinerja organisasi meningkat secara kolektif.", s: 4}, {t: "Memberikan rekomendasi buku atau kursus yang sama kepada rekan yang membutuhkan.", s: 3}, {t: "Membantu menjawab pertanyaan rekan jika mereka menemui kendala terkait hal tersebut.", s: 2}, {t: "Membuat catatan kecil tentang ilmu tersebut agar bisa dipelajari rekan kerja kapan saja.", s: 1}]},
+
+            // KEPERCAYAAN DIRI (13-25)
+            {q: "Anda diminta mempresentasikan ide proyek di depan pimpinan perusahaan yang sangat disegani. Perasaan Anda...", o: [{t: "Merasa antusias karena ini kesempatan besar untuk menunjukkan kompetensi dan hasil pemikiran saya.", s: 5}, {t: "Mempersiapkan materi dengan sangat detail agar saya bisa menjawab semua pertanyaan dengan yakin.", s: 4}, {t: "Berusaha tampil tenang dan menjaga bahasa tubuh yang positif selama presentasi berlangsung.", s: 3}, {t: "Meminta masukan dari rekan kerja senior untuk memperkuat rasa percaya diri sebelum tampil.", s: 2}, {t: "Berdoa dan memotivasi diri sendiri bahwa saya mampu melalui sesi presentasi dengan baik.", s: 1}]},
+            {q: "Ketika ide Anda ditolak dalam sebuah diskusi, apa yang Anda lakukan?", o: [{t: "Menerima alasan penolakan secara logis dan berusaha mencari alternatif ide yang lebih baik lagi.", s: 5}, {t: "Tetap berpartisipasi aktif dalam diskusi untuk mendukung ide terpilih demi kepentingan bersama.", s: 4}, {t: "Menanyakan bagian mana yang kurang tepat agar saya bisa belajar memperbaiki kualitas ide ke depan.", s: 3}, {t: "Menghargai keputusan kelompok meskipun saya masih yakin dengan keunggulan ide saya.", s: 2}, {t: "Tetap tenang dan tidak membiarkan penolakan tersebut menurunkan semangat kerja saya.", s: 1}]},
+            {q: "Anda diberikan tugas baru yang tingkat kesulitannya di atas kemampuan Anda saat ini. Sikap Anda...", o: [{t: "Menerima tugas tersebut dengan yakin bahwa saya bisa mempelajarinya sambil berjalan (learning by doing).", s: 5}, {t: "Menyusun rencana belajar yang intensif agar tugas tersebut dapat diselesaikan dengan standar tinggi.", s: 4}, {t: "Mencari mentor atau referensi yang tepat untuk membimbing saya menyelesaikan tugas baru itu.", s: 3}, {t: "Melihat tugas ini sebagai tantangan untuk naik kelas secara profesional dalam karier saya.", s: 2}, {t: "Berkomitmen memberikan usaha maksimal meskipun hasilnya mungkin belum sempurna di awal.", s: 1}]},
+            {q: "Bagaimana sikap Anda saat harus mengambil keputusan penting dalam waktu yang sangat singkat?", o: [{t: "Mengambil keputusan berdasarkan data yang ada dan intuisi profesional dengan penuh tanggung jawab.", s: 5}, {t: "Menganalisis risiko tercepat yang mungkin terjadi sebelum menetapkan pilihan yang paling aman.", s: 4}, {t: "Berusaha tetap tenang agar pikiran jernih dan keputusan tidak diambil secara emosional.", s: 3}, {t: "Melakukan konsultasi singkat dengan rekan sejawat jika waktu masih memungkinkan sedikit.", s: 2}, {t: "Menjalankan keputusan tersebut dengan konsisten dan siap melakukan mitigasi jika diperlukan.", s: 1}]},
+            {q: "Seorang ahli meragukan kredibilitas argumen Anda dalam sebuah forum formal. Respon Anda...", o: [{t: "Menjelaskan kembali dasar pemikiran saya dengan data pendukung yang kuat secara santun dan tegas.", s: 5}, {t: "Menghargai perbedaan pendapat tersebut dan mengajaknya berdiskusi lebih dalam untuk bertukar ilmu.", s: 4}, {t: "Tetap mempertahankan posisi saya selama data yang saya miliki dapat dipertanggungjawabkan.", s: 3}, {t: "Mencatat poin keraguannya untuk saya jadikan bahan evaluasi dan riset mandiri nantinya.", s: 2}, {t: "Menjaga sikap profesional tanpa merasa terintimidasi oleh jabatan atau keahlian lawan bicara.", s: 1}]},
+            {q: "Anda merasa performa kerja Anda sedang dinilai secara ketat oleh atasan baru. Anda akan...", o: [{t: "Bekerja dengan performa terbaik saya seperti biasa dan menunjukkan hasil yang nyata (outcome).", s: 5}, {t: "Mencari tahu standar ekspektasi atasan baru agar saya bisa menyesuaikan kualitas kerja saya.", s: 4}, {t: "Membangun komunikasi yang jujur dan terbuka mengenai progress tugas-tugas saya.", s: 3}, {t: "Menjaga kedisiplinan dan profesionalisme tinggi dalam setiap detail pekerjaan yang diberikan.", s: 2}, {t: "Optimis bahwa kerja keras dan dedikasi saya selama ini akan terlihat dengan sendirinya.", s: 1}]},
+            {q: "Apa yang Anda lakukan saat menyadari bahwa Anda telah melakukan kesalahan dalam sebuah tugas tim?", o: [{t: "Segera mengakui kesalahan tersebut kepada tim, meminta maaf, dan menawarkan solusi perbaikan.", s: 5}, {t: "Melakukan audit mandiri untuk memperbaiki dampak kesalahan sebelum menjadi masalah besar.", s: 4}, {t: "Menjadikan kesalahan tersebut sebagai pelajaran berharga agar tidak terulang lagi di masa depan.", s: 3}, {t: "Bertanggung jawab penuh atas konsekuensi yang muncul akibat kesalahan yang saya buat.", s: 2}, {t: "Mendengarkan saran perbaikan dari rekan tim dengan rendah hati untuk memperbaiki keadaan.", s: 1}]},
+            {q: "Saat harus berbicara di depan audiens yang belum Anda kenal, cara Anda memulai adalah...", o: [{t: "Memberikan senyuman yang tulus dan menyapa audiens dengan penuh energi positif.", s: 5}, {t: "Menyampaikan tujuan pembicaraan dengan jelas agar audiens merasa tertarik dan terlibat.", s: 4}, {t: "Menyiapkan pembukaan yang menarik untuk memecah kekakuan suasana di awal sesi.", s: 3}, {t: "Melakukan observasi singkat terhadap karakter audiens agar penyampaian saya lebih tepat sasaran.", s: 2}, {t: "Menarik napas dalam agar merasa rileks dan bisa bicara dengan artikulasi yang jelas.", s: 1}]},
+            {q: "Rekan kerja Anda mendapatkan promosi jabatan, sedangkan Anda tidak. Sikap Anda adalah...", o: [{t: "Memberikan ucapan selamat dengan tulus dan menjadikannya motivasi untuk meningkatkan kualitas diri.", s: 5}, {t: "Melakukan evaluasi diri untuk mengetahui kompetensi apa yang masih perlu saya kembangkan lagi.", s: 4}, {t: "Tetap bekerja dengan semangat yang sama karena saya percaya setiap orang memiliki waktunya masing-masing.", s: 3}, {t: "Belajar dari keberhasilan rekan tersebut mengenai strategi kerjanya yang efektif.", s: 2}, {t: "Mendukung peran barunya agar tim tetap solid dan mencapai target yang diharapkan.", s: 1}]},
+            {q: "Anda ditunjuk menjadi ketua tim secara mendadak. Langkah pertama yang Anda ambil...", o: [{t: "Mengumpulkan anggota tim untuk menyamakan visi dan memetakan kekuatan masing-masing personil.", s: 5}, {t: "Mendiskusikan pembagian tugas yang adil agar beban kerja tim terdistribusi secara optimal.", s: 4}, {t: "Menunjukkan sikap kepemimpinan yang mengayomi dan siap mendengarkan aspirasi anggota.", s: 3}, {t: "Membuat rencana kerja jangka pendek yang realistis untuk segera dilaksanakan oleh tim.", s: 2}, {t: "Membangun rasa percaya di antara anggota tim agar kerja sama berjalan dengan harmonis.", s: 1}]},
+            {q: "Seberapa yakin Anda dengan masa depan karier Anda di organisasi saat ini?", o: [{t: "Sangat yakin, karena saya terus berupaya memberikan kontribusi terbaik dan mengembangkan potensi diri.", s: 5}, {t: "Optimis bahwa setiap kontribusi yang saya berikan akan membuka peluang pengembangan karier.", s: 4}, {t: "Berusaha menjaga performa kerja agar tetap kompetitif dan relevan dengan kebutuhan organisasi.", s: 3}, {t: "Menjalani tugas dengan penuh tanggung jawab sambil terus belajar hal-hal baru yang bermanfaat.", s: 2}, {t: "Percaya bahwa kerja keras dan loyalitas saya akan dihargai oleh perusahaan pada waktunya.", s: 1}]},
+            {q: "Ketika menghadapi situasi yang sangat tidak pasti, apa yang membuat Anda tetap teguh?", o: [{t: "Keyakinan pada kemampuan diri untuk beradaptasi dengan perubahan apa pun yang akan terjadi.", s: 5}, {t: "Memiliki rencana cadangan (plan B) yang matang untuk meminimalisir dampak ketidakpastian.", s: 4}, {t: "Fokus pada hal-hal yang masih bisa saya kendalikan daripada mencemaskan hal yang tidak pasti.", s: 3}, {t: "Menjaga kesehatan mental dan fisik agar tetap kuat menghadapi tantangan yang ada.", s: 2}, {t: "Mencari dukungan atau masukan dari orang-orang yang lebih berpengalaman dalam situasi serupa.", s: 1}]},
+            {q: "Anda melihat peluang besar namun berisiko tinggi bagi kemajuan tim. Sikap Anda...", o: [{t: "Mengusulkan peluang tersebut disertai analisis mitigasi risiko yang lengkap kepada tim.", s: 5}, {t: "Mendorong tim untuk berani keluar dari zona nyaman demi pencapaian yang lebih tinggi.", s: 4}, {t: "Melakukan riset mendalam terlebih dahulu untuk memastikan peluang tersebut layak dikejar.", s: 3}, {t: "Mendiskusikan pro dan kontra peluang tersebut secara objektif bersama seluruh anggota tim.", s: 2}, {t: "Memberikan semangat kepada tim agar tidak takut menghadapi perubahan yang progresif.", s: 1}]},
+// PENYESUAIAN DIRI (26-38)
+            {q: "Anda dipindahtugaskan ke luar kota yang budayanya sangat berbeda dengan tempat asal Anda. Langkah awal Anda...", o: [{t: "Aktif bersosialisasi dengan warga lokal untuk mempelajari adat istiadat dan kebiasaan mereka.", s: 5}, {t: "Melakukan observasi terhadap lingkungan sekitar agar bisa menempatkan diri dengan tepat.", s: 4}, {t: "Menyesuaikan gaya komunikasi dan perilaku saya agar selaras dengan norma yang berlaku di sana.", s: 3}, {t: "Mengikuti kegiatan-kegiatan komunitas setempat untuk mempercepat proses adaptasi saya.", s: 2}, {t: "Mempelajari bahasa daerah setempat sedikit demi sedikit untuk memudahkan interaksi harian.", s: 1}]},
+            {q: "Atasan Anda memiliki gaya kepemimpinan yang sangat otoriter, berbeda dengan atasan sebelumnya. Anda akan...", o: [{t: "Berusaha memahami ritme kerjanya dan menunjukkan loyalitas serta hasil kerja yang memuaskan.", s: 5}, {t: "Tetap bersikap profesional dan fokus pada pencapaian target kerja yang telah ditetapkan.", s: 4}, {t: "Menyesuaikan cara penyampaian laporan agar sesuai dengan preferensi komunikasi atasan baru.", s: 3}, {t: "Mencari sisi positif dari gaya kepemimpinannya sebagai bahan pembelajaran kepemimpinan bagi saya.", s: 2}, {t: "Tetap menjalin hubungan kerja yang baik tanpa harus mengorbankan integritas pribadi saya.", s: 1}]},
+            {q: "Kantor Anda menerapkan sistem aplikasi baru yang cukup rumit untuk pencatatan tugas harian. Sikap Anda...", o: [{t: "Mempelajari aplikasi tersebut secara otodidak dan aktif bertanya pada tim IT jika menemui kendala.", s: 5}, {t: "Mengikuti pelatihan yang diberikan kantor dengan serius dan langsung mempraktikkannya.", s: 4}, {t: "Membantu rekan kerja lain yang kesulitan agar seluruh tim bisa menggunakan aplikasi secara serentak.", s: 3}, {t: "Memberikan feedback yang membangun kepada pengembang aplikasi agar fitur-fiturnya lebih user-friendly.", s: 2}, {t: "Berpikir positif bahwa sistem baru ini akan mempermudah kerja tim dalam jangka panjang.", s: 1}]},
+            {q: "Anda harus bekerja dalam tim yang anggotanya memiliki latar belakang pendidikan yang sangat beragam. Cara Anda bekerja...", o: [{t: "Menghargai setiap perspektif yang muncul dan berusaha menyatukannya menjadi kekuatan tim.", s: 5}, {t: "Menggunakan bahasa yang umum dipahami bersama agar tidak terjadi miskomunikasi dalam teknis kerja.", s: 4}, {t: "Mencoba mengenal lebih dekat keahlian masing-masing anggota agar pembagian tugas lebih efektif.", s: 3}, {t: "Menghindari perdebatan yang tidak perlu terkait teori dan lebih fokus pada solusi praktis.", s: 2}, {t: "Menjadi pendengar yang baik bagi setiap ide yang disampaikan oleh rekan tim lainnya.", s: 1}]},
+            {q: "Rencana liburan Anda yang sudah disusun jauh-jauh hari tiba-tiba batal karena ada tugas mendadak. Respon Anda...", o: [{t: "Menerima pembatalan tersebut dengan lapang dada dan segera fokus menyelesaikan tugas negara.", s: 5}, {t: "Mengatur ulang jadwal liburan ke waktu lain yang lebih memungkinkan tanpa merasa kecewa berlebihan.", s: 4}, {t: "Menjelaskan kondisi tersebut kepada keluarga dengan baik agar mereka memahami urgensi pekerjaan saya.", s: 3}, {t: "Segera menyelesaikan tugas tersebut agar sisa waktu libur masih bisa dimanfaatkan sedikit.", s: 2}, {t: "Menjaga kualitas kerja saya agar tetap optimal meskipun hati merasa sedikit sedih karena batal libur.", s: 1}]},
+            {q: "Lingkungan kerja Anda sangat bising karena sedang ada renovasi bangunan. Apa yang Anda lakukan?", o: [{t: "Berusaha meningkatkan konsentrasi saya dan mencari cara agar produktivitas tidak terganggu.", s: 5}, {t: "Menggunakan alat bantu seperti earplug atau mendengarkan musik instrumental agar lebih fokus bekerja.", s: 4}, {t: "Mencari area kantor yang lebih tenang untuk sementara waktu jika memang diijinkan pimpinan.", s: 3}, {t: "Mengatur waktu pengerjaan tugas-tugas berat di saat aktivitas renovasi sedang tidak terlalu bising.", s: 2}, {t: "Bersabar menghadapi situasi tersebut karena renovasi bertujuan untuk kebaikan fasilitas kantor juga.", s: 1}]},
+            {q: "Anda mendapatkan kritik yang cukup pedas mengenai penampilan Anda saat bertemu klien. Sikap Anda...", o: [{t: "Menerima kritik tersebut sebagai masukan untuk memperbaiki standar penampilan profesional saya.", s: 5}, {t: "Segera merubah gaya berpakaian saya agar lebih sesuai dengan ekspektasi klien dan perusahaan.", s: 4}, {t: "Mempelajari etika berbusana profesional (grooming) yang berlaku dalam lingkungan bisnis saya.", s: 3}, {t: "Meminta saran dari rekan kerja yang berpenampilan menarik mengenai cara padu padan pakaian.", s: 2}, {t: "Menghargai pendapat orang lain sebagai cermin untuk meningkatkan kualitas diri secara personal.", s: 1}]},
+            {q: "Sistem kerja dari kantor (WFO) tiba-tiba diubah menjadi kerja dari rumah (WFH) secara total. Langkah Anda...", o: [{t: "Menata area rumah menjadi ruang kerja yang nyaman agar ritme produktivitas tetap terjaga tinggi.", s: 5}, {t: "Memastikan koneksi internet dan perangkat pendukung kerja berfungsi dengan baik tanpa kendala.", s: 4}, {t: "Membuat jadwal harian yang ketat agar batas antara waktu kerja dan waktu pribadi tetap jelas.", s: 3}, {t: "Aktif berkoordinasi dengan tim melalui kanal digital untuk memastikan semua progres berjalan lancar.", s: 2}, {t: "Menyesuaikan pola komunikasi dengan atasan agar tetap responsif meskipun tidak bertemu fisik.", s: 1}]},
+            {q: "Saat mengunjungi kantor cabang, Anda merasa fasilitasnya jauh lebih sederhana dibanding kantor pusat. Sikap Anda...", o: [{t: "Tetap bekerja dengan semangat yang sama dan memaksimalkan fasilitas yang ada untuk hasil terbaik.", s: 5}, {t: "Menghormati dedikasi rekan-rekan di kantor cabang yang tetap produktif dengan keterbatasan sarana.", s: 4}, {t: "Berusaha tidak mengeluh dan justru memberikan ide kreatif untuk meningkatkan efisiensi kerja di sana.", s: 3}, {t: "Membangun kedekatan dengan rekan kantor cabang agar terjalin rasa kekeluargaan yang kuat.", s: 2}, {t: "Menyesuaikan diri dengan pola kerja mereka yang mungkin lebih simpel namun efektif.", s: 1}]},
+            {q: "Anda harus menghadiri acara jamuan makan formal yang belum pernah Anda ikuti sebelumnya. Anda akan...", o: [{t: "Mempelajari tata cara makan (table manner) terlebih dahulu agar tidak melakukan kesalahan yang mencolok.", s: 5}, {t: "Memperhatikan perilaku orang lain di sekitar saya dan mencoba mengikutinya secara natural.", s: 4}, {t: "Tetap percaya diri dan bersikap sopan kepada siapa pun yang saya temui di acara tersebut.", s: 3}, {t: "Bertanya kepada rekan yang lebih berpengalaman mengenai dresscode dan etika acara tersebut.", s: 2}, {t: "Menikmati suasana acara dengan tetap menjaga batasan kesopanan yang berlaku umum.", s: 1}]},
+            {q: "Rekan kerja Anda sering menggunakan istilah-istilah gaul yang kurang Anda mengerti. Apa tindakan Anda?", o: [{t: "Mencoba bertanya artinya secara santai agar frekuensi komunikasi kami tetap nyambung.", s: 5}, {t: "Tetap merespon pembicaraan mereka dengan bahasa yang formal namun tetap hangat dan bersahabat.", s: 4}, {t: "Mencoba memahami konteks pembicaraan mereka agar saya tidak merasa tertinggal informasi.", s: 3}, {t: "Menghargai perbedaan cara berkomunikasi antar generasi yang ada di dalam lingkungan kantor.", s: 2}, {t: "Sesekali mencoba menggunakan istilah tersebut dalam konteks yang tepat agar suasana lebih akrab.", s: 1}]},
+            {q: "Bagaimana cara Anda menyesuaikan diri saat harus bekerja di bawah tekanan target yang sangat tinggi?", o: [{t: "Tetap tenang dan menyusun prioritas kerja agar setiap tugas selesai tepat pada waktunya.", s: 5}, {t: "Menjaga kondisi kesehatan dan stamina agar tetap prima selama periode pengerjaan target.", s: 4}, {t: "Memotivasi diri sendiri dan tim bahwa target tersebut adalah peluang untuk membuktikan kinerja.", s: 3}, {t: "Melakukan koordinasi lebih intensif agar tidak terjadi tumpang tindih pekerjaan di saat kritis.", s: 2}, {t: "Fokus pada solusi jika muncul kendala mendadak di tengah pengerjaan target tersebut.", s: 1}]},
+            {q: "Anda baru bergabung dengan komunitas hobi baru yang anggotanya sudah sangat akrab. Anda akan...", o: [{t: "Memperkenalkan diri dengan ramah dan aktif mendengarkan obrolan mereka untuk mencari topik yang sama.", s: 5}, {t: "Mencoba terlibat dalam kegiatan kecil komunitas tersebut agar proses perkenalan berjalan alami.", s: 4}, {t: "Menghargai kedekatan mereka tanpa merasa dikucilkan sebagai anggota baru di sana.", s: 3}, {t: "Bertanya mengenai sejarah atau kegiatan rutin komunitas tersebut kepada pengurusnya.", s: 2}, {t: "Bersikap sopan dan rendah hati selama masa awal bergabung dalam komunitas tersebut.", s: 1}]},
+
+            // PENGENDALIAN DIRI (39-50)
+            {q: "Seorang pelanggan marah-marah di depan Anda karena kesalahan yang bukan dilakukan oleh Anda. Respon Anda...", o: [{t: "Mendengarkan keluhannya dengan tenang, meminta maaf atas ketidaknyamanan, dan segera mencarikan solusi.", s: 5}, {t: "Tetap bersikap sabar dan tidak terpancing emosi meskipun pelanggan menggunakan nada tinggi.", s: 4}, {t: "Mengarahkan pelanggan tersebut ke ruang khusus agar suasananya lebih tenang untuk berdiskusi.", s: 3}, {t: "Menjelaskan secara perlahan prosedur yang sebenarnya tanpa harus menyalahkan rekan kerja saya.", s: 2}, {t: "Menjaga ekspresi wajah tetap ramah dan profesional selama menghadapi komplain tersebut.", s: 1}]},
+            {q: "Anda sangat mengantuk saat jam kerja karena kurang tidur semalam. Apa yang Anda lakukan?", o: [{t: "Mencuci muka dengan air dingin dan melakukan peregangan ringan agar kesadaran kembali pulih.", s: 5}, {t: "Meminum air putih dalam jumlah yang cukup untuk meningkatkan konsentrasi otak saya.", s: 4}, {t: "Menyelesaikan tugas-tugas ringan terlebih dahulu untuk menjaga momentum produktivitas saya.", s: 3}, {t: "Mengatur sirkulasi udara di ruang kerja agar lebih segar dan mengurangi rasa kantuk.", s: 2}, {t: "Berkomitmen untuk tidur lebih awal nanti malam agar kejadian ini tidak terulang kembali.", s: 1}]},
+            {q: "Anda melihat adanya kesempatan untuk melakukan kecurangan kecil yang tidak akan diketahui siapa pun. Anda akan...", o: [{t: "Tetap jujur dan menolak kesempatan tersebut karena integritas adalah prinsip utama saya.", s: 5}, {t: "Mengingatkan diri sendiri akan konsekuensi jangka panjang jika saya melakukan tindakan tidak terpuji.", s: 4}, {t: "Menghindari situasi-situasi yang dapat memicu godaan untuk melakukan tindakan curang.", s: 3}, {t: "Tetap mengikuti prosedur yang berlaku meskipun ada cara yang lebih singkat namun tidak benar.", s: 2}, {t: "Menjadi teladan bagi rekan lain dalam hal kejujuran dalam setiap detail pekerjaan.", s: 1}]},
+            {q: "Apa yang Anda lakukan saat merasa sangat jenuh dengan rutinitas pekerjaan yang itu-itu saja?", o: [{t: "Mencari tantangan baru atau cara pengerjaan yang lebih kreatif untuk menyegarkan suasana kerja.", s: 5}, {t: "Memanfaatkan waktu istirahat dengan hal-hal yang menyenangkan agar semangat kembali pulih.", s: 4}, {t: "Mengingat kembali tujuan awal saya bekerja untuk membangkitkan motivasi yang mulai menurun.", s: 3}, {t: "Melakukan penataan ulang meja kerja agar suasana lingkungan kerja terasa sedikit berbeda.", s: 2}, {t: "Berdiskusi dengan atasan mengenai peluang rotasi atau penugasan baru yang lebih variatif.", s: 1}]},
+            {q: "Seseorang menyebarkan berita bohong (hoax) tentang Anda di grup kantor. Tindakan Anda adalah...", o: [{t: "Memberikan klarifikasi yang tenang dan berbasis fakta tanpa menyerang balik pelaku penyebar hoax.", s: 5}, {t: "Menghubungi orang tersebut secara pribadi untuk menanyakan maksud dan tujuannya menyebar berita.", s: 4}, {t: "Tetap fokus bekerja dan membuktikan bahwa berita tersebut salah melalui kinerja nyata saya.", s: 3}, {t: "Melaporkan kejadian tersebut kepada pihak manajemen jika dampaknya sudah mengganggu iklim kerja.", s: 2}, {t: "Menahan diri untuk tidak berkomentar emosional di grup agar suasana tidak semakin gaduh.", s: 1}]},
+            {q: "Anda sedang diet ketat, namun rekan kantor membawa makanan kesukaan Anda dan memaksa Anda makan. Sikap Anda...", o: [{t: "Menolak dengan sangat halus dan menjelaskan bahwa saya sedang dalam program kesehatan tertentu.", s: 5}, {t: "Menerima sedikit saja hanya untuk menghargai pemberian rekan tersebut tanpa merusak diet saya.", s: 4}, {t: "Mengalihkan pembicaraan ke topik lain agar rekan tersebut tidak terus memaksa saya makan.", s: 3}, {t: "Membungkus makanan tersebut untuk diberikan kepada orang lain yang lebih membutuhkan nantinya.", s: 2}, {t: "Tetap teguh pada komitmen diet saya meskipun godaan makanan tersebut sangat kuat.", s: 1}]},
+            {q: "Bagaimana cara Anda mengelola kemarahan saat melihat sesuatu yang sangat tidak adil di depan mata?", o: [{t: "Mengambil napas dalam dan mencoba menyampaikan keberatan saya secara logis dan santun.", s: 5}, {t: "Mencari fakta yang lengkap terlebih dahulu sebelum memberikan penilaian atau tindakan tertentu.", s: 4}, {t: "Berusaha tetap tenang agar tindakan yang saya ambil tidak didasari oleh amarah sesaat.", s: 3}, {t: "Mengajak pihak terkait untuk berdiskusi secara kepala dingin demi mencari jalan tengah.", s: 2}, {t: "Menuliskan poin-poin ketidakadilan tersebut untuk dilaporkan melalui jalur resmi yang tersedia.", s: 1}]},
+            {q: "Anda sering merasa ingin segera menyela pembicaraan orang lain yang menurut Anda salah. Bagaimana Anda mengatasinya?", o: [{t: "Berusaha menjadi pendengar yang baik dan menunggu orang tersebut selesai bicara baru menanggapi.", s: 5}, {t: "Mencatat poin-poin yang ingin saya sanggah agar tidak lupa saat waktu bicara saya tiba.", s: 4}, {t: "Menghargai hak bicara orang lain sebagai bentuk penghormatan dalam berkomunikasi.", s: 3}, {t: "Melatih kesabaran saya dengan memberikan ruang bagi orang lain untuk menyampaikan argumennya.", s: 2}, {t: "Mengingatkan diri sendiri bahwa setiap orang memiliki perspektif yang mungkin berbeda.", s: 1}]},
+            {q: "Saat menghadapi kegagalan yang memalukan, apa yang pertama kali Anda lakukan pada diri sendiri?", o: [{t: "Memaafkan diri sendiri dan segera melakukan analisis mendalam untuk perbaikan ke depan.", s: 5}, {t: "Tidak membiarkan diri terlarut dalam kesedihan dan segera mencari kesibukan yang produktif.", s: 4}, {t: "Berbagi cerita dengan sahabat atau mentor untuk mendapatkan perspektif yang lebih objektif.", s: 3}, {t: "Meyakini bahwa kegagalan ini adalah bagian dari proses menuju keberhasilan yang lebih besar.", s: 2}, {t: "Menjaga sikap tetap tegar di depan orang lain dan tetap menjalankan tanggung jawab saya.", s: 1}]},
+            {q: "Anda memiliki uang lebih dan ingin sekali membeli gadget terbaru, padahal uang itu untuk tabungan. Anda akan...", o: [{t: "Menunda pembelian tersebut dan tetap disiplin pada rencana tabungan yang sudah dibuat.", s: 5}, {t: "Mencari informasi lebih dalam apakah gadget tersebut benar-benar sebuah kebutuhan atau hanya keinginan.", s: 4}, {t: "Menabung sedikit demi sedikit secara khusus jika memang gadget itu sangat menunjang kerja.", s: 3}, {t: "Mengingat kembali target keuangan jangka panjang saya agar keinginan belanja dapat ditekan.", s: 2}, {t: "Menghindari melihat iklan atau review gadget tersebut agar keinginan tidak semakin kuat.", s: 1}]},
+            {q: "Sikap Anda saat harus bekerja sama dengan orang yang sangat tidak Anda sukai secara pribadi?", o: [{t: "Mengedepankan profesionalisme dan tetap berkoordinasi dengan baik demi tercapainya target tim.", s: 5}, {t: "Berusaha mencari titik kesamaan atau kelebihan orang tersebut agar kerja sama terasa lebih ringan.", s: 4}, {t: "Membatasi pembicaraan hanya pada hal-hal yang berkaitan dengan pekerjaan saja secara sopan.", s: 3}, {t: "Tetap memberikan bantuan jika ia membutuhkan bantuan teknis terkait pekerjaan kami.", s: 2}, {t: "Menjaga perilaku saya tetap ramah untuk menciptakan lingkungan kerja yang kondusif.", s: 1}]},
+            {q: "Bagaimana Anda menjaga konsistensi pengerjaan tugas saat suasana hati (mood) sedang tidak baik?", o: [{t: "Memaksakan diri untuk tetap mulai bekerja karena saya tahu motivasi akan muncul setelah saya memulai.", s: 5}, {t: "Melakukan ritual kecil yang membuat mood membaik seperti minum teh atau mendengarkan musik.", s: 4}, {t: "Mengingat tanggung jawab dan amanah yang diberikan kepada saya sebagai pemacu semangat.", s: 3}, {t: "Menyelesaikan tugas yang paling mudah dulu untuk membangun rasa pencapaian (sense of achievement).", s: 2}, {t: "Fokus pada hasil akhir yang membanggakan agar perasaan negatif saat ini dapat teralihkan.", s: 1}]}
+
+        ];
+
+        let currentIdx = 0, userAnswers = {}, namaPeserta = "", timeLeft = 3600;
+
+        function startTest() {
+            namaPeserta = document.getElementById('inName').value.trim();
+            if(namaPeserta.length < 3) return alert("Harap masukkan nama lengkap!");
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('test-screen').style.display = 'block';
+            initNav(); showSoal(); startTimer();
+        }
+
+        function startTimer() {
+            const timerInterval = setInterval(() => {
+                if(timeLeft > 0) {
+                    timeLeft--;
+                    let m = Math.floor(timeLeft/60), s = timeLeft%60;
+                    document.getElementById('timer').innerText = `${m}:${s<10?'0'+s:s}`;
+                } else { clearInterval(timerInterval); finish(); }
+            }, 1000);
+        }
+
+        function initNav() {
+            const grid = document.getElementById('nav-grid');
+            grid.innerHTML = "";
+            database.forEach((_, i) => {
+                const item = document.createElement('div');
+                item.className = 'nav-item'; item.id = `nav-${i}`; item.innerText = i + 1;
+                item.onclick = () => { currentIdx = i; showSoal(); };
+                grid.appendChild(item);
+            });
+        }
+
+        function showSoal() {
+            const s = database[currentIdx];
+            document.getElementById('q-num-label').innerText = "Soal No. " + (currentIdx + 1);
+            document.getElementById('q-text').innerText = s.q;
+            let html = "";
+            s.o.forEach((opt, i) => {
+                const sel = userAnswers[currentIdx] === i ? 'selected' : '';
+                html += `<div class="opt ${sel}" onclick="select(${i})"><b>${String.fromCharCode(65+i)}.</b> &nbsp; ${opt.t}</div>`;
+            });
+            document.getElementById('options').innerHTML = html;
+            document.getElementById('btn-next').innerText = currentIdx === database.length - 1 ? "Selesai" : "Selanjutnya";
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.getElementById(`nav-${currentIdx}`).classList.add('active');
+        }
+
+        function select(idx) {
+            userAnswers[currentIdx] = idx;
+            document.getElementById(`nav-${currentIdx}`).classList.add('filled');
+            showSoal();
+            if(currentIdx < database.length - 1) setTimeout(() => { nav(1); }, 300);
+        }
+
+        function nav(d) {
+            if(d === 1 && currentIdx === database.length - 1) return finish();
+            currentIdx += d;
+            if(currentIdx < 0) currentIdx = 0;
+            if(currentIdx >= database.length) currentIdx = database.length - 1;
+            showSoal();
+        }
+
+        function finish() {
+            if(!confirm("Kirim jawaban sekarang?")) return;
+            let total = 0, rows = "";
+            database.forEach((s, i) => {
+                const ansIdx = userAnswers[i];
+                const p = ansIdx !== undefined ? s.o[ansIdx].s : 0;
+                total += p;
+                const b = s.o.findIndex(x => x.s === 5);
+                rows += `<tr><td>${i+1}</td><td>${s.q}<br><small style="color:green">Skor 5: ${s.o[b].t}</small></td><td>${p}</td></tr>`;
+            });
+            const maxPoin = database.length * 5;
+            const akhir = ((total / maxPoin) * 100).toFixed(2);
+
+            document.getElementById('score-val').innerText = total;
+            document.getElementById('final-val').innerText = akhir;
+            document.getElementById('name-label').innerText = "Peserta: " + namaPeserta;
+            document.getElementById('table-body').innerHTML = rows;
+
+            // KODE PENGIRIMAN DATA (SESUAI FILE ASLI ANDA)
+            const fd = new FormData();
+            fd.append("nama", namaPeserta);
+            fd.append("skorMurni", total);
+            fd.append("skorAkhir", akhir);
+            
+            fetch(webAppUrl, { method: "POST", mode: "no-cors", body: fd })
+            .then(() => console.log("Data dikirim"))
+            .catch(e => console.error("Gagal:", e));
+
+            document.getElementById('test-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'block';
+            window.scrollTo(0,0);
+        }
+
+        function downloadPDF() {
+            const el = document.getElementById('pdf-content');
+            html2pdf().from(el).set({ margin: 10, filename: `Hasil_${namaPeserta}.pdf`, html2canvas: { scale: 2 } }).save();
+        }
+    </script>
+</body>
+</html>
